@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Facturas</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f9;
+        }
+        /* Custom scrollbar for better aesthetics */
+        .overflow-y-auto::-webkit-scrollbar {
+            width: 8px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 4px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-track {
+            background-color: #f1f1f1;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 flex justify-center items-start min-h-screen">
+
+    <div id="app" class="w-full max-w-xl bg-white shadow-2xl rounded-xl overflow-hidden">
+        <!-- Header & Toggle -->
+        <header class="p-6 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-t-xl shadow-lg">
+            <h1 class="text-3xl font-bold mb-1">Calculadora de Factura</h1>
+            <p class="text-indigo-200 text-sm">LUZ y GAS</p>
+            
+            <div class="mt-4 flex bg-white/20 p-1 rounded-full space-x-1" role="tablist">
+                <button id="tab-luz" class="flex-1 px-4 py-2 text-sm font-semibold rounded-full transition-colors duration-200 focus:outline-none" onclick="app.setService('luz')">
+                    💡 LUZ
+                </button>
+                <button id="tab-gas" class="flex-1 px-4 py-2 text-sm font-semibold rounded-full transition-colors duration-200 focus:outline-none" onclick="app.setService('gas')">
+                    🔥 GAS
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <div class="p-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800" id="calculation-title">Datos para el cálculo</h2>
+
+            <form id="calculator-form" class="space-y-4">
+
+                <!-- Input: DIAS -->
+                <div>
+                    <label for="dias" class="block text-sm font-medium text-gray-700">DIAS (Periodo de Facturación)</label>
+                    <input type="number" id="dias" value="30" min="1" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-3 text-gray-900 border" required>
+                </div>
+
+                <!-- Input: kWh -->
+                <div>
+                    <label for="kwh" class="block text-sm font-medium text-gray-700">kWh (Consumo de Energía)</label>
+                    <input type="number" id="kwh" value="300" min="0" step="0.01" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-3 text-gray-900 border" required>
+                </div>
+
+                <!-- Input: POTENCIA (LUZ only) -->
+                <div id="potencia-group">
+                    <label for="potencia" class="block text-sm font-medium text-gray-700">POTENCIA (kW)</label>
+                    <input type="number" id="potencia" value="3.45" min="0.1" step="0.01" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-3 text-gray-900 border" required>
+                </div>
+
+                <!-- Input: PEAJE/Tariff (GAS only) -->
+                <div id="peaje-group" class="hidden">
+                    <label for="peaje" class="block text-sm font-medium text-gray-700">PEAJE / Tarifa</label>
+                    <select id="peaje" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-3 text-gray-900 border" required>
+                        <option value="RL1">RL1 (Tarifa DUALRL1 - 0.164 €/día)</option>
+                        <option value="RL2">RL2 (Tarifa DUALRL2 - 0.274 €/día)</option>
+                        <option value="RL3" selected>RL3 (Tarifa DUALRL3 - 0.657 €/día)</option>
+                        <option value="SOLOGASRL1">SOLOGASRL1 (0.197 €/día)</option>
+                        <option value="SOLOGASRL2">SOLOGASRL2 (0.307 €/día)</option>
+                        <option value="SOLOGASRL3">SOLOGASRL3 (0.690 €/día)</option>
+                    </select>
+                </div>
+
+                <div class="pt-4">
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">
+                        Calcular Factura
+                    </button>
+                </div>
+            </form>
+
+            <!-- Results Section -->
+            <div id="results" class="mt-8 pt-6 border-t border-gray-200">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">Resultado del Cálculo</h2>
+
+                <div class="space-y-3">
+                    <!-- Total Sin Impuestos -->
+                    <div class="flex justify-between items-center bg-gray-50 p-4 rounded-lg">
+                        <span class="text-lg font-medium text-gray-700">TOTAL SIN IMPUESTOS</span>
+                        <span id="total-sin-impuestos" class="text-xl font-extrabold text-blue-600">€ 0,00</span>
+                    </div>
+
+                    <!-- Total Con Impuestos -->
+                    <div class="flex justify-between items-center bg-indigo-50 p-4 rounded-lg border-2 border-indigo-200">
+                        <span class="text-xl font-bold text-indigo-800">TOTAL CON IMPUESTOS</span>
+                        <span id="total-con-impuestos" class="text-2xl font-extrabold text-indigo-700">€ 0,00</span>
+                    </div>
+                </div>
+
+                <!-- Breakdown (Optional/Detail) -->
+                <div id="breakdown-details" class="mt-4 p-4 border border-gray-100 rounded-lg text-sm text-gray-600 space-y-2 hidden">
+                    <p class="font-bold text-base text-gray-800 border-b pb-1">Detalle del Cálculo:</p>
+                    <div id="fixed-charge-detail" class="flex justify-between"><span>Cargo Fijo (Potencia / Peaje)</span><span id="val-fixed">€ 0,00</span></div>
+                    <div id="variable-charge-detail" class="flex justify-between"><span>Cargo Variable (Consumo kWh)</span><span id="val-variable">€ 0,00</span></div>
+                    <div id="rental-charge-detail" class="flex justify-between"><span>Alquiler Equipos</span><span id="val-rental">€ 0,00</span></div>
+                    <div id="financing-charge-detail" class="flex justify-between"><span>Financiación BS</span><span id="val-financing">€ 0,00</span></div>
+                    <div id="electricity-tax-detail" class="flex justify-between"><span>Impuesto Eléctrico (5.11%)</span><span id="val-electricity-tax">€ 0,00</span></div>
+                    <div id="hydrocarbon-tax-detail" class="flex justify-between"><span>Impuesto HC (€0.00234/kWh)</span><span id="val-hydrocarbon-tax">€ 0,00</span></div>
+                    <div class="flex justify-between font-semibold border-t pt-2 mt-2"><span>IVA (21%)</span><span id="val-vat">€ 0,00</span></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Constants for Calculations (Extracted from CSV files)
+        const LUZ_CONSTANTS = {
+            TF_PRICE_PER_KW_DAY: 0.136685, // €/kW/día
+            TV_PRICE_PER_KWH: 0.145,       // €/kWh
+            RENTAL_PRICE_PER_DAY: 0.027,   // €/día
+            FINANCING_PRICE_PER_DAY: 0.0127, // €/día
+            ELECTRICITY_TAX_RATE: 0.0511,  // 5.11% on pre-tax total
+            IVA_RATE: 0.21,                // 21%
+        };
+
+        const GAS_TARIFFS = {
+            RL1: { tf: 0.16438356, tv: 0.06899 },
+            RL2: { tf: 0.27452055, tv: 0.06799 },
+            RL3: { tf: 0.65753425, tv: 0.06699 },
+            SOLOGASRL1: { tf: 0.19726027, tv: 0.07399 },
+            SOLOGASRL2: { tf: 0.30739726, tv: 0.07299 },
+            SOLOGASRL3: { tf: 0.69041096, tv: 0.07199 },
+        };
+        const GAS_CONSTANTS = {
+            RENTAL_PRICE_PER_DAY: 0.02,    // €/día
+            HYDROCARBON_TAX_PER_KWH: 0.00234, // €/kWh
+            IVA_RATE: 0.21,                // 21%
+        };
+
+        // Utility function for Spanish/Euro formatting
+        const formatEuro = (value) => {
+            if (isNaN(value)) return '€ 0,00';
+            return new Intl.NumberFormat('es-ES', {
+                style: 'currency',
+                currency: 'EUR',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(value);
+        };
+
+        const app = {
+            currentService: 'luz',
+
+            // --- Calculation Functions ---
+
+            calculateLuz: (potencia, dias, kwh) => {
+                const C = LUZ_CONSTANTS;
+
+                // 1. Término Fijo (TF)
+                const fixedCharge = potencia * dias * C.TF_PRICE_PER_KW_DAY;
+                // 2. Término Variable (TV)
+                const variableCharge = kwh * C.TV_PRICE_PER_KWH;
+                // 3. Alquiler de equipos
+                const rentalCharge = dias * C.RENTAL_PRICE_PER_DAY;
+                // 4. Financiación BS
+                const financingCharge = dias * C.FINANCING_PRICE_PER_DAY;
+
+                // 5. Total Sin Impuestos (TSI)
+                const totalSinImpuestos = fixedCharge + variableCharge + rentalCharge + financingCharge;
+
+                // 6. Impuesto Eléctrico (IE) - on TSI
+                const electricityTax = totalSinImpuestos * C.ELECTRICITY_TAX_RATE;
+
+                // 7. Subtotal Before VAT (SBV)
+                const subtotalBeforeVat = totalSinImpuestos + electricityTax;
+
+                // 8. IVA (VAT) - on SBV
+                const vat = subtotalBeforeVat * C.IVA_RATE;
+
+                // 9. Total Con Impuestos (TCI)
+                const totalConImpuestos = subtotalBeforeVat + vat;
+
+                return {
+                    totalSinImpuestos,
+                    totalConImpuestos,
+                    details: {
+                        fixedCharge,
+                        variableCharge,
+                        rentalCharge,
+                        financingCharge,
+                        electricityTax,
+                        vat
+                    }
+                };
+            },
+
+            calculateGas: (peaje, dias, kwh) => {
+                const TARIFF = GAS_TARIFFS[peaje];
+                const C = GAS_CONSTANTS;
+
+                // 1. Término Fijo (TF)
+                const fixedCharge = dias * TARIFF.tf;
+                // 2. Término Variable (TV)
+                const variableCharge = kwh * TARIFF.tv;
+                // 3. Alquiler de equipos
+                const rentalCharge = dias * C.RENTAL_PRICE_PER_DAY;
+                // Note: No financing charge in the Gas calculation based on CSV
+
+                // 4. Total Sin Impuestos (TSI)
+                const totalSinImpuestos = fixedCharge + variableCharge + rentalCharge;
+
+                // 5. Impuesto HC (IHC) - per kWh
+                const hydrocarbonTax = kwh * C.HYDROCARBON_TAX_PER_KWH;
+
+                // 6. Subtotal Before VAT (SBV)
+                const subtotalBeforeVat = totalSinImpuestos + hydrocarbonTax;
+
+                // 7. IVA (VAT) - on SBV
+                const vat = subtotalBeforeVat * C.IVA_RATE;
+
+                // 8. Total Con Impuestos (TCI)
+                const totalConImpuestos = subtotalBeforeVat + vat;
+
+                return {
+                    totalSinImpuestos,
+                    totalConImpuestos,
+                    details: {
+                        fixedCharge,
+                        variableCharge,
+                        rentalCharge,
+                        hydrocarbonTax,
+                        vat
+                    }
+                };
+            },
+
+            // --- UI/State Management ---
+
+            setService: (service) => {
+                app.currentService = service;
+                app.updateUI();
+                app.calculate();
+            },
+
+            updateUI: () => {
+                const isLuz = app.currentService === 'luz';
+
+                // Update tabs style
+                document.getElementById('tab-luz').classList.toggle('bg-white', isLuz);
+                document.getElementById('tab-luz').classList.toggle('text-indigo-700', isLuz);
+                document.getElementById('tab-luz').classList.toggle('text-white', !isLuz);
+
+                document.getElementById('tab-gas').classList.toggle('bg-white', !isLuz);
+                document.getElementById('tab-gas').classList.toggle('text-indigo-700', !isLuz);
+                document.getElementById('tab-gas').classList.toggle('text-white', isLuz);
+
+                // Update form visibility
+                document.getElementById('potencia-group').classList.toggle('hidden', !isLuz);
+                document.getElementById('peaje-group').classList.toggle('hidden', isLuz);
+
+                // Update title
+                document.getElementById('calculation-title').textContent = 
+                    isLuz ? 'Datos para el cálculo (LUZ)' : 'Datos para el cálculo (GAS)';
+            },
+
+            calculate: (event) => {
+                if (event) event.preventDefault();
+
+                const dias = parseFloat(document.getElementById('dias').value);
+                const kwh = parseFloat(document.getElementById('kwh').value);
+
+                // Basic validation
+                if (isNaN(dias) || isNaN(kwh) || dias <= 0 || kwh < 0) {
+                    app.renderResults(0, 0, {});
+                    return;
+                }
+
+                let result;
+                if (app.currentService === 'luz') {
+                    const potencia = parseFloat(document.getElementById('potencia').value);
+                    if (isNaN(potencia) || potencia <= 0) {
+                        app.renderResults(0, 0, {});
+                        return;
+                    }
+                    result = app.calculateLuz(potencia, dias, kwh);
+                } else { // gas
+                    const peaje = document.getElementById('peaje').value;
+                    result = app.calculateGas(peaje, dias, kwh);
+                }
+
+                app.renderResults(result.totalSinImpuestos, result.totalConImpuestos, result.details);
+            },
+
+            renderResults: (tsi, tci, details) => {
+                document.getElementById('total-sin-impuestos').textContent = formatEuro(tsi);
+                document.getElementById('total-con-impuestos').textContent = formatEuro(tci);
+
+                // Render Details
+                const breakdown = document.getElementById('breakdown-details');
+                breakdown.classList.remove('hidden');
+
+                document.getElementById('val-fixed').textContent = formatEuro(details.fixedCharge || 0);
+                document.getElementById('val-variable').textContent = formatEuro(details.variableCharge || 0);
+                document.getElementById('val-rental').textContent = formatEuro(details.rentalCharge || 0);
+                document.getElementById('val-vat').textContent = formatEuro(details.vat || 0);
+
+                // Conditional details
+                const isLuz = app.currentService === 'luz';
+                document.getElementById('financing-charge-detail').classList.toggle('hidden', !isLuz);
+                document.getElementById('electricity-tax-detail').classList.toggle('hidden', !isLuz);
+                document.getElementById('hydrocarbon-tax-detail').classList.toggle('hidden', isLuz);
+
+                if (isLuz) {
+                    document.getElementById('val-financing').textContent = formatEuro(details.financingCharge || 0);
+                    document.getElementById('val-electricity-tax').textContent = formatEuro(details.electricityTax || 0);
+                } else {
+                    document.getElementById('val-hydrocarbon-tax').textContent = formatEuro(details.hydrocarbonTax || 0);
+                }
+            },
+
+            init: () => {
+                // Set initial state and calculate
+                app.updateUI();
+                app.calculate();
+
+                // Attach event listeners for input changes
+                document.getElementById('calculator-form').addEventListener('submit', app.calculate);
+                document.getElementById('dias').addEventListener('input', app.calculate);
+                document.getElementById('kwh').addEventListener('input', app.calculate);
+                document.getElementById('potencia').addEventListener('input', app.calculate);
+                document.getElementById('peaje').addEventListener('change', app.calculate);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', app.init);
+    </script>
+</body>
+</html>
